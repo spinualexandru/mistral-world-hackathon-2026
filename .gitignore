@@ -1,0 +1,27 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Data & model outputs (large files)
+data/
+output/
+
+# Unsloth compilation cache
+unsloth_compiled_cache/
+
+# W&B
+wandb/
+
+# Secrets
+.secrets
+.env
+
+# Temp files from HF job submission
+_remote_train.py

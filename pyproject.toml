@@ -1,0 +1,29 @@
+[project]
+name = "mistralwh2"
+version = "0.1.0"
+description = "3D Whole-Body Pose Lifting via LLM Fine-Tuning (Mistral Hackathon 2026)"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "numpy",
+    "mistralai",
+    "gdown",
+    "matplotlib>=3.10.8",
+]
+
+[project.optional-dependencies]
+hf = [
+    "unsloth",
+    "torch",
+    "transformers",
+    "trl",
+    "datasets",
+    "accelerate",
+]
+demo = ["gradio", "plotly", "rtmlib", "opencv-python-headless"]
+wandb = ["wandb"]
+upload = ["huggingface-hub"]
+all = ["mistralwh2[hf,wandb,upload]"]
+
+[project.scripts]
+mistralwh2 = "main:main"
