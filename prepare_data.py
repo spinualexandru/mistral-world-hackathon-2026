@@ -17,6 +17,7 @@ from config import (
     H3WB_TRAIN_JSON,
     JSONL_DIR,
     NUM_JOINTS,
+    PREPARE_MAX_SAMPLES_2D,
     TRAIN_JSONL,
     TRAIN_RATIO,
     VAL_JSONL,
@@ -95,8 +96,11 @@ def main() -> None:
     parser.add_argument(
         "--max-samples",
         type=int,
-        default=None,
-        help="Limit total samples (for fast iteration)",
+        default=PREPARE_MAX_SAMPLES_2D,
+        help=(
+            "Limit total samples before split "
+            f"(default: {PREPARE_MAX_SAMPLES_2D}; use --max-samples 0 for full dataset)"
+        ),
     )
     parser.add_argument(
         "--seed", type=int, default=42, help="Random seed for splitting"
@@ -112,7 +116,7 @@ def main() -> None:
     samples = load_h3wb_json(args.input)
 
     # Optionally limit
-    if args.max_samples and args.max_samples < len(samples):
+    if args.max_samples and args.max_samples > 0 and args.max_samples < len(samples):
         rng = np.random.default_rng(args.seed)
         indices = rng.choice(len(samples), args.max_samples, replace=False)
         samples = [samples[i] for i in sorted(indices)]

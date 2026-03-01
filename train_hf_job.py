@@ -285,15 +285,18 @@ def main():
         print("Run prepare_data.py first.")
         sys.exit(1)
 
-    # Upload dataset if needed
-    dataset_repo = args.dataset_repo
-    if dataset_repo is None:
-        dataset_repo = args.output_repo + "-data"
-        upload_dataset(train_path, val_path, dataset_repo)
+    # Dataset repo target
+    dataset_repo = args.dataset_repo or (args.output_repo + "-data")
 
+    # --upload-only should always upload to the target repo (explicit or derived)
     if args.upload_only:
+        upload_dataset(train_path, val_path, dataset_repo)
         print("Upload complete (--upload-only).")
         return
+
+    # For training submission, auto-upload only when user did not provide a repo.
+    if args.dataset_repo is None:
+        upload_dataset(train_path, val_path, dataset_repo)
 
     # Submit remote job
     submit_job(args, dataset_repo)

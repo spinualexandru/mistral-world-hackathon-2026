@@ -225,10 +225,7 @@ A typical sample uses approximately:
 
 ### Training Paths
 
-Two supported backends:
-
-1. **Mistral API** (`train_mistral_api.py`) — Upload JSONL, managed fine-tuning, no GPU required
-2. **Unsloth + LoRA** (`train_hf.py` / `train_hf_job.py`) — Local or HF Jobs GPU training with full control
+**Unsloth + LoRA** (`train_hf.py` / `train_hf_job.py`) — Local or HF Jobs GPU training with full control over the fine-tuning process.
 
 The HF path uses `SFTTrainer` from TRL with `UnslothVisionDataCollator` for proper chat template handling.
 

@@ -19,20 +19,21 @@ uv sync --all-extras
 # 1. Download H3WB dataset
 uv run main.py download
 
-# 2. Prepare JSONL training data (use --max-samples for fast iteration)
+# 2. Prepare JSONL training data
+#    Default now subsamples for hackathon speed (see PREPARE_MAX_SAMPLES_2D in config.py)
 uv run main.py prepare
 uv run main.py prepare --max-samples 1000  # small subset
+uv run main.py prepare --max-samples 0     # full dataset
 
-# 3. Fine-tune via Mistral API
-export MISTRAL_API_KEY="your-key"
-uv run main.py train-api
-
-# 3b. Or fine-tune locally with LoRA
+# 3. Fine-tune locally with LoRA
+#    Default base model is now 8B with laptop-friendly batch/accum defaults.
 uv run main.py train-hf
 
+# Optional: override model explicitly
+uv run main.py train-hf --model mistralai/Ministral-8B-Instruct-2410
+
 # 4. Evaluate
-uv run main.py evaluate --backend mistral-api --model ft:...:pose3d
-uv run main.py evaluate --backend hf-local --model output/hf_model --compare-base
+uv run main.py evaluate --model output/hf_model --compare-base
 ```
 
 ## Project structure
@@ -43,7 +44,6 @@ config.py            # Hyperparameters, paths, joint definitions
 utils.py             # Normalization, quantization, parsing, metrics
 download_data.py     # Download H3WB dataset
 prepare_data.py      # NPZ/JSON → JSONL conversion
-train_mistral_api.py # Fine-tune via Mistral API
 train_hf.py          # Fine-tune via HuggingFace LoRA
 evaluate.py          # Inference + MPJPE metrics
 train_hf_job.py      # Submit fine-tuning as HF Job (remote GPU)
@@ -184,4 +184,4 @@ The model generates recognizable body poses from text descriptions — "standing
 - **Quantized bins (256)** over decimal representation — consistent tokenization, one prediction per coordinate
 - **Root-relative normalization** — hip midpoint as origin, scale by max absolute coordinate
 - **COCO-WholeBody joint order** — 17 body + 6 feet + 68 face + 21 left hand + 21 right hand
-- **Both training paths** — Mistral API (managed) and HuggingFace LoRA (local) with equal priority
+- **HuggingFace LoRA training** — local or remote GPU via HF Jobs

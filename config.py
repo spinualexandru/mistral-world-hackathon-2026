@@ -33,25 +33,22 @@ TRAIN_RATIO = 0.8
 VAL_RATIO = 0.1
 
 # ---------------------------------------------------------------------------
-# Training — Mistral API
-# ---------------------------------------------------------------------------
-MISTRAL_MODEL = "ministral-3b-latest"
-MISTRAL_TRAINING_STEPS = 1000
-MISTRAL_LEARNING_RATE = 1e-5
-MISTRAL_SUFFIX = "pose3d"
-
-# ---------------------------------------------------------------------------
 # Training — HuggingFace LoRA
 # ---------------------------------------------------------------------------
-HF_MODEL_NAME = os.getenv("BASE_MODEL", "unsloth/Ministral-3-3B-Instruct-2512")
+HF_MODEL_NAME = os.getenv("BASE_MODEL", "mistralai/Ministral-8B-Instruct-2410")
 HF_LORA_RANK = 16
 HF_LORA_ALPHA = 32
 HF_LEARNING_RATE = 2e-4
-HF_NUM_EPOCHS = 3
-HF_BATCH_SIZE = 4
-HF_GRADIENT_ACCUMULATION_STEPS = 4
+# Hackathon-friendly defaults for 8B on 16GB-class GPUs:
+# keep per-device batch small to avoid OOM, preserve effective batch via grad accum.
+HF_NUM_EPOCHS = int(os.getenv("HF_NUM_EPOCHS", "3"))
+HF_BATCH_SIZE = int(os.getenv("HF_BATCH_SIZE", "1"))
+HF_GRADIENT_ACCUMULATION_STEPS = int(os.getenv("HF_GRAD_ACC", "16"))
 HF_MAX_SEQ_LENGTH = 4096
 HF_OUTPUT_DIR = OUTPUT_DIR / "hf_model"
+
+# Data prep defaults (2D->3D). Use a subset by default for faster iteration.
+PREPARE_MAX_SAMPLES_2D = int(os.getenv("PREPARE_MAX_SAMPLES_2D", "3500"))
 
 # ---------------------------------------------------------------------------
 # Evaluation

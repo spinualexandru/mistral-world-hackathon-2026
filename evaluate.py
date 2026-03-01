@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
 from pathlib import Path
 
@@ -16,7 +15,6 @@ from config import (
     COORD_MAX,
     COORD_MIN,
     HF_MODEL_NAME,
-    MISTRAL_MODEL,
     SYSTEM_PROMPT,
     TEST_JSONL,
 )
@@ -60,49 +58,60 @@ def load_test_data(path: Path, max_samples: int | None = None) -> list[dict]:
 # -------------------------------------------------------------------------
 
 
-def inference_mistral_api(
-    samples: list[dict],
-    model: str,
-    batch_size: int = 1,
-) -> list[str]:
-    """Run inference via Mistral API."""
-    from mistralai import Mistral
-
-    client = Mistral(api_key=os.environ["MISTRAL_API_KEY"])
-    results = []
-
-    for i, s in enumerate(samples):
-        messages = [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": s["user_content"]},
-        ]
-        resp = client.chat.complete(model=model, messages=messages, max_tokens=4096)
-        text = resp.choices[0].message.content
-        results.append(text)
-
-        if (i + 1) % 10 == 0:
-            print(f"  Inference: {i + 1}/{len(samples)}")
-
-    return results
-
-
 def inference_hf_local(
     samples: list[dict],
     model_path: str,
     batch_size: int = 1,
 ) -> list[str]:
-    """Run inference with a local model via Unsloth (LoRA adapter)."""
-    from unsloth import FastVisionModel
+    """Run inference with a local HF/LoRA model via transformers + peft."""
+    import torch
+    from peft import PeftModel
+    from transformers import AutoModelForImageTextToText, AutoProcessor, BitsAndBytesConfig, MistralConfig
+    from transformers.models.auto.configuration_auto import CONFIG_MAPPING
+
+    # Unsloth models use 'ministral3' as the text config model_type, which
+    # isn't in the default transformers registry. Register it as MistralConfig.
+    if "ministral3" not in CONFIG_MAPPING._extra_content:
+        CONFIG_MAPPING.register("ministral3", MistralConfig, exist_ok=True)
 
     print(f"Loading model from {model_path}...")
-    model, processor = FastVisionModel.from_pretrained(
-        model_path,
-        load_in_4bit=True,
-    )
-    FastVisionModel.for_inference(model)
 
-    # FastVisionModel returns a processor for vision models — extract the
-    # inner tokenizer for text-only inference.
+    bnb_config = BitsAndBytesConfig(load_in_4bit=True)
+
+    # Detect whether this is a LoRA adapter or a full model
+    adapter_config = Path(model_path) / "adapter_config.json"
+    if adapter_config.exists():
+        with open(adapter_config) as f:
+            cfg = json.load(f)
+        base_model_name = cfg["base_model_name_or_path"]
+        print(f"  LoRA adapter — base model: {base_model_name}")
+
+        base_model = AutoModelForImageTextToText.from_pretrained(
+            base_model_name,
+            quantization_config=bnb_config,
+            device_map="auto",
+            dtype=torch.bfloat16,
+        )
+        # Patch: Ministral 3 ships sliding_window=null → attention failures
+        lm_config = base_model.model.language_model.config
+        if getattr(lm_config, "sliding_window", None) is None:
+            lm_config.sliding_window = 4096
+
+        model = PeftModel.from_pretrained(base_model, model_path)
+    else:
+        model = AutoModelForImageTextToText.from_pretrained(
+            model_path,
+            quantization_config=bnb_config,
+            device_map="auto",
+            dtype=torch.bfloat16,
+        )
+        lm_config = model.model.language_model.config
+        if getattr(lm_config, "sliding_window", None) is None:
+            lm_config.sliding_window = 4096
+
+    model.eval()
+
+    processor = AutoProcessor.from_pretrained(model_path)
     tokenizer = getattr(processor, "tokenizer", processor)
 
     results = []
@@ -227,15 +236,9 @@ def print_qualitative(samples, predictions, n=3):
 def main():
     parser = argparse.ArgumentParser(description="Evaluate fine-tuned pose model")
     parser.add_argument(
-        "--backend",
-        choices=["mistral-api", "hf-local"],
-        required=True,
-        help="Inference backend",
-    )
-    parser.add_argument(
         "--model",
         required=True,
-        help="Model name/path (Mistral API model ID or HF model path)",
+        help="Model path (HF model or LoRA adapter directory)",
     )
     parser.add_argument(
         "--test-file",
@@ -256,7 +259,7 @@ def main():
     )
     parser.add_argument(
         "--base-model",
-        default=MISTRAL_MODEL,
+        default=HF_MODEL_NAME,
         help="Base model name for comparison",
     )
     parser.add_argument(
@@ -285,10 +288,7 @@ def main():
 
     # Run inference on fine-tuned model
     print(f"\nRunning inference with fine-tuned model: {args.model}")
-    if args.backend == "mistral-api":
-        predictions = inference_mistral_api(samples, args.model)
-    else:
-        predictions = inference_hf_local(samples, args.model)
+    predictions = inference_hf_local(samples, args.model)
 
     # Compute metrics
     ft_metrics = compute_metrics(samples, predictions)
@@ -300,17 +300,9 @@ def main():
     # Base model comparison
     if args.compare_base:
         base_model = args.base_model
-        if args.backend == "hf-local" and base_model == MISTRAL_MODEL:
-            base_model = HF_MODEL_NAME
-            print(f"  (Using HF base model: {base_model})")
-
         base_samples = samples[: args.base_samples]
         print(f"\nRunning base model comparison ({len(base_samples)} samples)...")
-
-        if args.backend == "mistral-api":
-            base_preds = inference_mistral_api(base_samples, base_model)
-        else:
-            base_preds = inference_hf_local(base_samples, base_model)
+        base_preds = inference_hf_local(base_samples, base_model)
 
         base_metrics = compute_metrics(base_samples, base_preds)
         print_metrics(base_metrics, label="Base Model (not fine-tuned)")

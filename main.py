@@ -10,7 +10,6 @@ COMMANDS = {
     "prepare": "prepare_data",
     "generate-descriptions": "generate_descriptions",
     "prepare-text3d": "prepare_text3d_data",
-    "train-api": "train_mistral_api",
     "train-hf": "train_hf",
     "train-hub": "train_hf_job",
     "evaluate": "evaluate",
@@ -26,7 +25,6 @@ commands:
   prepare                Convert H3WB data to JSONL training format (2D→3D)
   generate-descriptions  Generate pose descriptions via Mistral API (text→3D)
   prepare-text3d         Convert descriptions + 3D keypoints to JSONL (text→3D)
-  train-api              Fine-tune via Mistral API
   train-hf               Fine-tune locally with Unsloth + LoRA
   train-hub              Fine-tune with Unsloth + push to HF Hub
   evaluate               Run evaluation and compute metrics
